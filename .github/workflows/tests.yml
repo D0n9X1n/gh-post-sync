@@ -32,9 +32,10 @@ jobs:
         run: |
           ./publish.sh
           unzip -t ../gh-post-sync.zip
+          mv ../gh-post-sync.zip gh-post-sync.zip
       - uses: actions/upload-artifact@v4
         if: matrix.php == '8.3'
         with:
           name: gh-post-sync
-          path: ../gh-post-sync.zip
+          path: gh-post-sync.zip
           if-no-files-found: error
