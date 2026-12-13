@@ -1,0 +1,40 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  wordpress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['7.4', '8.3']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check JavaScript syntax
+        run: |
+          node --check js/block-editor.js
+          node --check js/classic-editor.js
+      - name: Run WordPress regression tests
+        env:
+          PHP_VERSION: ${{ matrix.php }}
+        run: tests/run.sh
+      - name: Build installable plugin ZIP
+        run: |
+          ./publish.sh
+          unzip -t ../gh-post-sync.zip
+      - uses: actions/upload-artifact@v4
+        if: matrix.php == '8.3'
+        with:
+          name: gh-post-sync
+          path: ../gh-post-sync.zip
+          if-no-files-found: error
