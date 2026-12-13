@@ -4,6 +4,7 @@
  * GitHub is stubbed with pre_http_request; no network calls are made.
  */
 require '/wordpress/wp-load.php';
+echo 'WordPress ' . get_bloginfo( 'version' ) . ' / PHP ' . PHP_VERSION . " loaded\n";
 require_once ABSPATH . 'wp-admin/includes/plugin.php';
 $activated = activate_plugin( 'gh-post-sync/gh-post-sync.php' );
 if ( is_wp_error( $activated ) ) { echo 'FAIL activate: ' . $activated->get_error_message() . "\n"; exit( 1 ); }

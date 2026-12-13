@@ -85,7 +85,8 @@ https://raw.githubusercontent.com/owner/blog/master/docs/images/photo.jpg
 tests/run.sh                 # 全部测试
 tests/run.sh sync            # 仅同步测试
 tests/run.sh settings        # 仅设置测试
-PHP_VERSION=7.4 tests/run.sh  # 最低支持的 PHP 版本
+WP_VERSION=6.6 PHP_VERSION=7.4 tests/run.sh  # 最低支持版本
+node --test tests/release-version.test.mjs # 版本校验测试
 ```
 
 构建发行 ZIP：
@@ -93,6 +94,27 @@ PHP_VERSION=7.4 tests/run.sh  # 最低支持的 PHP 版本
 ```sh
 ./publish.sh   # 输出 ../gh-post-sync.zip
 ```
+
+## Release
+
+CI 会启动真正的 WordPress、激活插件，并执行 REST 与设置集成测试。矩阵为 WordPress **6.6 和最新版本**，分别配合 PHP **7.4 和 8.3**。GitHub 响应使用测试数据，但 WordPress 本身不是模拟对象。四种组合全部通过后才允许发布。
+
+发布新的稳定版本：
+
+1. 在经过评审的 PR 中，同时修改 `gh-post-sync.php` 的 `Version:` 和 `GHPS_VERSION`。
+2. 所有检查通过后合并，并检出已验证的合并提交。
+3. 推送匹配的稳定版本标签，例如：
+
+```sh
+git tag -a v1.0.0 -m "GH Post Sync 1.0.0"
+git push origin v1.0.0
+```
+
+推送 `v*` 标签会自动触发 **Release** 工作流。标签必须符合 `vMAJOR.MINOR.PATCH`，并与插件的两个版本值一致。工作流调用同一套四组合 WordPress CI，只发布本次运行中通过测试的构建产物。
+
+发行版包含 `gh-post-sync.zip` 和 `SHA256SUMS`。将两者下载到同一目录，执行 `sha256sum -c SHA256SUMS` 验证；macOS 可以使用 `shasum -a 256 -c SHA256SUMS`。向 WordPress 上传插件 ZIP，而不是 GitHub 自动生成的源码压缩包。
+
+分支或 PR 推送不会发布发行版。测试任务仅有仓库只读权限，只有发布任务具有 `contents: write`。重新运行标签工作流时，若已有同标签发行版或草稿，会失败退出而不是覆盖。如果发布中途失败，请先检查草稿再重试；工作流不会自动删除或替换已有发行版。
 
 ## License
 

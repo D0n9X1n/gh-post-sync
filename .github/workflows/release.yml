@@ -1,0 +1,78 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate release tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Match tag to plugin versions
+        env:
+          TAG: ${{ github.ref_name }}
+        run: node scripts/validate-release.mjs "$TAG" gh-post-sync.php
+
+  wordpress:
+    name: Test release in WordPress
+    needs: validate
+    uses: ./.github/workflows/tests.yml
+    permissions:
+      contents: read
+
+  publish:
+    name: Publish verified release
+    needs: [validate, wordpress]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          name: gh-post-sync
+          path: release-assets
+      - name: Verify tested archive and packaged version
+        run: |
+          cd release-assets
+          sha256sum -c SHA256SUMS
+          unzip -t gh-post-sync.zip
+          unzip -p gh-post-sync.zip gh-post-sync/gh-post-sync.php > packaged-plugin.php
+          node ../scripts/validate-release.mjs "$TAG" packaged-plugin.php
+          rm packaged-plugin.php
+      - name: Refuse to overwrite any existing release or draft
+        run: |
+          gh api --paginate --slurp "repos/$GH_REPO/releases" > existing-releases.json
+          exists=$(jq --arg tag "$TAG" 'any(.[][]; .tag_name == $tag)' existing-releases.json)
+          if [ "$exists" != 'false' ]; then
+            echo "Release or draft already exists for $TAG; inspect it before retrying." >&2
+            exit 1
+          fi
+      - name: Publish ZIP and checksum
+        working-directory: release-assets
+        run: |
+          gh release create "$TAG" gh-post-sync.zip SHA256SUMS \
+            --repo "$GH_REPO" --verify-tag --generate-notes --latest \
+            --title "GH Post Sync $TAG" \
+            --notes "Install the gh-post-sync.zip asset through WordPress Plugins > Add New Plugin > Upload Plugin. This archive passed the WordPress/PHP integration matrix in this workflow."

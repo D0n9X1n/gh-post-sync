@@ -85,7 +85,8 @@ There is no build step. Tests run inside [WordPress Playground](https://github.c
 tests/run.sh                 # all suites
 tests/run.sh sync            # sync suite only
 tests/run.sh settings        # configuration suite only
-PHP_VERSION=7.4 tests/run.sh  # minimum supported PHP
+WP_VERSION=6.6 PHP_VERSION=7.4 tests/run.sh  # minimum supported versions
+node --test tests/release-version.test.mjs # release guard tests
 ```
 
 To build the release zip:
@@ -93,6 +94,27 @@ To build the release zip:
 ```sh
 ./publish.sh   # writes ../gh-post-sync.zip
 ```
+
+## Release
+
+CI boots real WordPress, activates the plugin, and runs its REST and settings integration tests on WordPress **6.6 and latest**, each with PHP **7.4 and 8.3**. GitHub responses are fixtures; WordPress itself is not mocked. Every combination must pass before publishing.
+
+To release a new stable version:
+
+1. Update both `Version:` and `GHPS_VERSION` in `gh-post-sync.php` in a reviewed pull request.
+2. Merge only after all checks pass. Check out the verified merge commit.
+3. Push a matching stable tag (for example):
+
+```sh
+git tag -a v1.0.0 -m "GH Post Sync 1.0.0"
+git push origin v1.0.0
+```
+
+The **Release** workflow runs automatically for pushed `v*` tags. It rejects tags that are not `vMAJOR.MINOR.PATCH`, or do not match both plugin versions. It calls the same four-way WordPress CI matrix and publishes only the tested artifact from that run.
+
+The release includes `gh-post-sync.zip` and `SHA256SUMS`. Download both into one folder, then verify with `sha256sum -c SHA256SUMS` (or `shasum -a 256 -c SHA256SUMS` on macOS). Upload the plugin ZIP—not GitHub's generated source-code archive—to WordPress.
+
+Branch and pull-request pushes never publish releases. Test jobs have read-only repository access; only the publish job has `contents: write`. Re-running a tag workflow refuses an existing release or draft instead of overwriting it. If publication fails partway, inspect any draft before retrying; the workflow never deletes or replaces an existing release automatically.
 
 ## License
 

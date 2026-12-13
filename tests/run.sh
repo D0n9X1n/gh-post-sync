@@ -8,9 +8,9 @@ case "${1:-all}" in
   *) echo 'Usage: tests/run.sh [sync|settings]' >&2; exit 2 ;;
 esac
 for suite in "${SUITES[@]}"; do
-  echo "=== $suite (PHP ${PHP_VERSION:-8.3}) ==="
+  echo "=== $suite (WordPress ${WP_VERSION:-latest}, PHP ${PHP_VERSION:-8.3}) ==="
   status=0
-  OUT="$(npx -y @wp-playground/cli@3.1.66 php --verbosity quiet --php "${PHP_VERSION:-8.3}" \
+  OUT="$(npx -y @wp-playground/cli@3.1.66 php --verbosity quiet --php "${PHP_VERSION:-8.3}" --wp "${WP_VERSION:-latest}" \
     --mount "$ROOT:/wordpress/wp-content/plugins/gh-post-sync" \
     -- "/wordpress/wp-content/plugins/gh-post-sync/tests/test-$suite.php" 2>&1)" || status=$?
   printf '%s\n' "$OUT"

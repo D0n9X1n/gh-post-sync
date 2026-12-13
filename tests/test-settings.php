@@ -1,8 +1,11 @@
 <?php
 /** Separate process because PHP constants cannot be unset. */
 require '/wordpress/wp-load.php';
+echo 'WordPress ' . get_bloginfo( 'version' ) . ' / PHP ' . PHP_VERSION . " loaded\n";
 require_once ABSPATH . 'wp-admin/includes/template.php';
-require WP_PLUGIN_DIR . '/gh-post-sync/gh-post-sync.php';
+require_once ABSPATH . 'wp-admin/includes/plugin.php';
+$activated = activate_plugin( 'gh-post-sync/gh-post-sync.php' );
+if ( is_wp_error( $activated ) ) { echo 'FAIL activation: ' . $activated->get_error_message(); exit( 1 ); }
 GHPS_Sync::save_token( 'placeholder-token-never-valid' );
 define( 'GH_POST_SYNC_TOKEN', '' );
 define( 'GH_POST_SYNC_REPOS', '' );

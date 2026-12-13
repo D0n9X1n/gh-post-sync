@@ -10,7 +10,7 @@ GH Post Sync (`gh-post-sync`) is a WordPress plugin. An editor pastes a github.c
 
 There is no JavaScript build step. Tests run PHP inside WordPress Playground through `npx`; local PHP, Composer, and Docker are not required.
 
-- Run the tests: `tests/run.sh`. It mounts the repo as `wp-content/plugins/gh-post-sync` and runs `tests/test-sync.php` plus `tests/test-settings.php` in `@wp-playground/cli@3.1.66`. That is WP latest and PHP 8.3. The script exits 0 only when the output ends with `ALL TESTS PASSED`. Select a suite with `tests/run.sh sync` or `tests/run.sh settings`. Use `PHP_VERSION=7.4 tests/run.sh` for the minimum supported PHP. Read the `FAIL` lines for individual checks.
+- Run the tests: `tests/run.sh`. It mounts the repo as `wp-content/plugins/gh-post-sync` and runs `tests/test-sync.php` plus `tests/test-settings.php` in `@wp-playground/cli@3.1.66`. That is WP latest and PHP 8.3. The script exits 0 only when the output ends with `ALL TESTS PASSED`. Select a suite with `tests/run.sh sync` or `tests/run.sh settings`. Use `WP_VERSION=6.6 PHP_VERSION=7.4 tests/run.sh` for the minimum supported pair. Each suite boots WordPress and logs its actual version. Read the `FAIL` lines for individual checks.
 - Run WordPress locally for manual or end-to-end checks:
   ```sh
   npx -y @wp-playground/cli@3.1.66 server --port 9411 --login \
@@ -19,6 +19,14 @@ There is no JavaScript build step. Tests run PHP inside WordPress Playground thr
   ```
   Put `GH_POST_SYNC_TOKEN` and `GH_POST_SYNC_REPOS` defines in that mu-plugin. Keep it in a temp dir outside the repo. Never pass the token on the command line. `--login` auto-logs in as admin, so requests without the Playground cookie get a 302 first.
 - Build the release zip: `./publish.sh`. It writes `../gh-post-sync.zip` with a `gh-post-sync/` folder that holds only `gh-post-sync.php`, `includes/`, `js/`, `images/`, `LICENSE`, `ReadMe.md`, and `ReadMe-zh-CN.md`.
+
+## Release pipeline
+
+- `.github/workflows/tests.yml` is reusable via `workflow_call` and also runs on branch pushes/PRs. Its matrix is WP 6.6/latest × PHP 7.4/8.3. Only latest/8.3 uploads the canonical ZIP and checksum, avoiding artifact-name collisions.
+- `.github/workflows/release.yml` runs only on pushed `v*` tags. Tag validation precedes reusable WordPress tests. Publishing waits for all matrix legs and uses their same-run artifact, checking its SHA-256 and packaged version again.
+- `node --test tests/release-version.test.mjs` tests `scripts/validate-release.mjs`. The CLI is `node scripts/validate-release.mjs <tag> <plugin-file>`. It rejects non-stable tags and disagreements with either the header or `GHPS_VERSION`.
+- After approved merge and exact-head checks, push an annotated `vMAJOR.MINOR.PATCH` tag to trigger the release. Never publish manually as a shortcut past a failed workflow. Existing releases/drafts block reruns; no clobber or automated deletion.
+- Only the publish job receives `contents: write`. It publishes `gh-post-sync.zip` plus `SHA256SUMS`.
 
 ## Architecture
 
