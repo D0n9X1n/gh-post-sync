@@ -3,7 +3,7 @@
  * Plugin Name:       GH Post Sync
  * Plugin URI:        https://github.com/D0n9X1n/gh-post-sync
  * Description:       Sync a Markdown post from GitHub, including private repositories, into the post editor. Images are served directly from GitHub.
- * Version:           1.0.0
+ * Version:           1.0.1
  * Requires at least: 6.6
  * Requires PHP:      7.4
  * Author:            D0n9X1n
@@ -16,8 +16,9 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'GHPS_VERSION', '1.0.0' );
+define( 'GHPS_VERSION', '1.0.1' );
 
+require_once __DIR__ . '/includes/class-status.php';
 require_once __DIR__ . '/includes/class-sync.php';
 
 add_action( 'rest_api_init', 'ghps_register_route' );
@@ -69,6 +70,20 @@ function ghps_script_data( $handle ) {
 	wp_set_script_translations( $handle, 'gh-post-sync' );
 }
 
+/** Shared native error dialog assets, including classic-screen styles. */
+function ghps_feedback_assets() {
+	wp_enqueue_style( 'wp-components' );
+	wp_enqueue_script( 'ghps-feedback', plugins_url( 'js/feedback.js', __FILE__ ), array( 'wp-element', 'wp-components', 'wp-i18n' ), GHPS_VERSION, true );
+	wp_set_script_translations( 'ghps-feedback', 'gh-post-sync' );
+}
+
+add_action( 'admin_enqueue_scripts', function ( $hook ) {
+	if ( 'settings_page_gh-post-sync' !== $hook ) { return; }
+	ghps_feedback_assets();
+	wp_enqueue_script( 'ghps-settings', plugins_url( 'js/settings.js', __FILE__ ), array( 'ghps-feedback', 'wp-i18n' ), GHPS_VERSION, true );
+	wp_set_script_translations( 'ghps-settings', 'gh-post-sync' );
+} );
+
 add_action( 'enqueue_block_editor_assets', 'ghps_block_editor_assets' );
 
 /** Block editor: the "GitHub Sync" document panel. */
@@ -77,10 +92,11 @@ function ghps_block_editor_assets() {
 	if ( $screen && 'post' !== $screen->base ) {
 		return;
 	}
+	ghps_feedback_assets();
 	wp_enqueue_script(
 		'ghps-block-editor',
 		plugins_url( 'js/block-editor.js', __FILE__ ),
-		array( 'wp-plugins', 'wp-editor', 'wp-element', 'wp-components', 'wp-data', 'wp-blocks', 'wp-api-fetch', 'wp-i18n', 'wp-notices' ),
+		array( 'wp-plugins', 'wp-editor', 'wp-element', 'wp-components', 'wp-data', 'wp-blocks', 'wp-api-fetch', 'wp-i18n', 'wp-notices', 'ghps-feedback' ),
 		GHPS_VERSION,
 		true
 	);
@@ -94,7 +110,8 @@ function ghps_classic_box( $post ) {
 	if ( use_block_editor_for_post( $post ) ) {
 		return;
 	}
-	wp_enqueue_script( 'ghps-classic-editor', plugins_url( 'js/classic-editor.js', __FILE__ ), array( 'jquery', 'wp-api-fetch', 'wp-i18n' ), GHPS_VERSION, true );
+	ghps_feedback_assets();
+	wp_enqueue_script( 'ghps-classic-editor', plugins_url( 'js/classic-editor.js', __FILE__ ), array( 'jquery', 'wp-api-fetch', 'wp-i18n', 'ghps-feedback' ), GHPS_VERSION, true );
 	ghps_script_data( 'ghps-classic-editor' );
 	?>
 	<div class="misc-pub-section ghps-classic">
@@ -154,6 +171,7 @@ function ghps_settings_page() {
 		<?php if ( isset( $_GET['updated'] ) ) : // phpcs:ignore WordPress.Security.NonceVerification ?>
 			<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Settings saved.', 'gh-post-sync' ); ?></p></div>
 		<?php endif; ?>
+		<?php GHPS_Status::render(); ?>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 			<input type="hidden" name="action" value="ghps_save" />
 			<?php wp_nonce_field( 'ghps_save' ); ?>

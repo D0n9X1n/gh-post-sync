@@ -3,6 +3,8 @@
  */
 ( function ( $, wp ) {
 	const { __, _n, sprintf } = wp.i18n;
+	const feedback = window.ghpsFeedback;
+	const data = window.ghpsData || {};
 
 	function setContent( html ) {
 		const ed = window.tinymce && window.tinymce.get( 'content' );
@@ -39,7 +41,7 @@
 			}
 			const url = $.trim( $( '#ghps-url' ).val() );
 			if ( ! url ) {
-				$status.text( __( 'Enter a github.com file URL.', 'gh-post-sync' ) );
+				feedback.showError( { code: 'ghps_bad_url' }, { settingsUrl: data.settingsUrl, returnFocus: $btn[0] } );
 				return;
 			}
 			if ( hasContent() && ! window.confirm( __( "Replace this post's title and content with the GitHub file?", 'gh-post-sync' ) ) ) {
@@ -56,6 +58,7 @@
 				data: { post_id: parseInt( $( '#post_ID' ).val(), 10 ), url },
 			} )
 				.then( function ( res ) {
+					feedback.validateResponse( res );
 					$( '#title' ).val( res.title ).trigger( 'input' );
 					$( '#title-prompt-text' ).addClass( 'screen-reader-text' );
 					setContent( res.html );
@@ -72,12 +75,7 @@
 					$status.text( msg );
 				} )
 				.catch( function ( err ) {
-					$status.text( ( err && err.message ) || __( 'Sync failed.', 'gh-post-sync' ) );
-					// Token or allowlist problems are fixed on the settings page.
-					const data = window.ghpsData || {};
-					if ( /^ghps_(github_(401|403|404)|repo_not_allowed)$/.test( ( err && err.code ) || '' ) && data.settingsUrl ) {
-						$status.append( ' ', $( '<a>' ).attr( 'href', data.settingsUrl ).text( __( 'Open settings', 'gh-post-sync' ) ) );
-					}
+					feedback.showError( err, { settingsUrl: data.settingsUrl, returnFocus: $btn[0] } );
 				} )
 				.finally( function () {
 					busy = false;

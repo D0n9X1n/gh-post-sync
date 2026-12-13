@@ -33,7 +33,7 @@ GH Post Sync fetches a Markdown file from GitHub, renders it with GitHub's own M
 
 ## Set up
 
-Go to **Settings > GH Post Sync**.
+Go to **Settings > GH Post Sync**. The page starts with a three-step guide and a **Site check** table. Each requirement says **Ready** or **Needs help**. These are checks of the PHP used by your website, not a server package inventory or a live connection test.
 
 - **Allowed repositories**: one `owner/repo` per line, for example `owner/blog`. Sync refuses every other repository. The list starts empty, so you must add at least one.
 - **GitHub token**: needed for private repositories, and it raises GitHub's rate limit from 60 to 5,000 requests per hour. Create a [fine-grained token](https://github.com/settings/personal-access-tokens/new) with read-only **Contents** access to the allowed repositories. The field is write-only. After you save, the page only shows the last 4 characters.
@@ -77,6 +77,22 @@ For `https://github.com/owner/blog/blob/master/docs/post.md`, `./images/photo.jp
 https://raw.githubusercontent.com/owner/blog/master/docs/images/photo.jpg
 ```
 
+## When something goes wrong
+
+Sync errors open a **Could not sync** window in both editors. Your current post is left unchanged when the request fails. The window explains what to do next. Open **Technical details** or click **Copy details** to share the error code and HTTP status with your site administrator. Raw server pages, stack traces, and tokens are never included.
+
+If **HTML reader** says **Needs help**, click **Install dependency** on the settings page. This only shows commands; it never runs them. The commands are examples for a server administrator using Debian or Ubuntu, matched to the website's PHP version. PHP-FPM and Apache use different reload commands. If the PHP service is unknown, the page asks you to check with your host.
+
+For example, on Ubuntu with PHP 8.3 and PHP-FPM:
+
+```sh
+sudo apt-get update &&
+sudo apt-get install --no-remove php8.3-xml &&
+sudo systemctl reload php8.3-fpm
+```
+
+Run commands on the VM, not in WordPress. The terminal may use a different PHP version from the website. Ask your host if you are unsure, or if server policy disables DOM. Reload the settings page after the server change. **Copy commands** and **Copy details** offer selectable text if clipboard access is unavailable.
+
 ## Develop
 
 There is no build step. Tests run inside [WordPress Playground](https://github.com/WordPress/wordpress-playground), so you need Node.js but not PHP:
@@ -85,8 +101,9 @@ There is no build step. Tests run inside [WordPress Playground](https://github.c
 tests/run.sh                 # all suites
 tests/run.sh sync            # sync suite only
 tests/run.sh settings        # configuration suite only
+tests/run.sh dependencies    # real WordPress with DOMDocument disabled
 WP_VERSION=6.6 PHP_VERSION=7.4 tests/run.sh  # minimum supported versions
-node --test tests/release-version.test.mjs # release guard tests
+node --test tests/*.test.mjs # release guard and error-dialog tests
 ```
 
 To build the release zip:
@@ -106,8 +123,8 @@ To release a new stable version:
 3. Push a matching stable tag (for example):
 
 ```sh
-git tag -a v1.0.0 -m "GH Post Sync 1.0.0"
-git push origin v1.0.0
+git tag -a v1.0.1 -m "GH Post Sync 1.0.1"
+git push origin v1.0.1
 ```
 
 The **Release** workflow runs automatically for pushed `v*` tags. It rejects tags that are not `vMAJOR.MINOR.PATCH`, or do not match both plugin versions. It calls the same four-way WordPress CI matrix and publishes only the tested artifact from that run.

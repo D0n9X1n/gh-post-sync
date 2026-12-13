@@ -10,7 +10,7 @@ GH Post Sync (`gh-post-sync`) is a WordPress plugin. An editor pastes a github.c
 
 There is no JavaScript build step. Tests run PHP inside WordPress Playground through `npx`; local PHP, Composer, and Docker are not required.
 
-- Run the tests: `tests/run.sh`. It mounts the repo as `wp-content/plugins/gh-post-sync` and runs `tests/test-sync.php` plus `tests/test-settings.php` in `@wp-playground/cli@3.1.66`. That is WP latest and PHP 8.3. The script exits 0 only when the output ends with `ALL TESTS PASSED`. Select a suite with `tests/run.sh sync` or `tests/run.sh settings`. Use `WP_VERSION=6.6 PHP_VERSION=7.4 tests/run.sh` for the minimum supported pair. Each suite boots WordPress and logs its actual version. Read the `FAIL` lines for individual checks.
+- Run the tests: `tests/run.sh`. It mounts the repo as `wp-content/plugins/gh-post-sync` and runs `tests/test-sync.php` plus `tests/test-settings.php` and `tests/test-dependencies.php` in `@wp-playground/cli@3.1.66`. That is WP latest and PHP 8.3. The script exits 0 only when the output ends with `ALL TESTS PASSED`. Select a suite with `tests/run.sh sync` or `tests/run.sh settings`. `tests/run.sh dependencies` disables DOMDocument in actual WordPress and verifies a safe early error with no HTTP/post mutations. Use `WP_VERSION=6.6 PHP_VERSION=7.4 tests/run.sh` for the minimum supported pair. Each suite boots WordPress and logs its actual version. Read the `FAIL` lines for individual checks.
 - Run WordPress locally for manual or end-to-end checks:
   ```sh
   npx -y @wp-playground/cli@3.1.66 server --port 9411 --login \
@@ -24,7 +24,7 @@ There is no JavaScript build step. Tests run PHP inside WordPress Playground thr
 
 - `.github/workflows/tests.yml` is reusable via `workflow_call` and also runs on branch pushes/PRs. Its matrix is WP 6.6/latest × PHP 7.4/8.3. Only latest/8.3 uploads the canonical ZIP and checksum, avoiding artifact-name collisions.
 - `.github/workflows/release.yml` runs only on pushed `v*` tags. Tag validation precedes reusable WordPress tests. Publishing waits for all matrix legs and uses their same-run artifact, checking its SHA-256 and packaged version again.
-- `node --test tests/release-version.test.mjs` tests `scripts/validate-release.mjs`. The CLI is `node scripts/validate-release.mjs <tag> <plugin-file>`. It rejects non-stable tags and disagreements with either the header or `GHPS_VERSION`.
+- `node --test tests/*.test.mjs` runs error-feedback and release-guard tests. `tests/release-version.test.mjs` tests `scripts/validate-release.mjs`. The CLI is `node scripts/validate-release.mjs <tag> <plugin-file>`. It rejects non-stable tags and disagreements with either the header or `GHPS_VERSION`.
 - After approved merge and exact-head checks, push an annotated `vMAJOR.MINOR.PATCH` tag to trigger the release. Never publish manually as a shortcut past a failed workflow. Existing releases/drafts block reruns; no clobber or automated deletion.
 - Only the publish job receives `contents: write`. It publishes `gh-post-sync.zip` plus `SHA256SUMS`.
 
@@ -38,7 +38,7 @@ There is no JavaScript build step. Tests run PHP inside WordPress Playground thr
 - `includes/class-sync.php` (`GHPS_Sync`) holds all logic. `run()` goes through these steps:
   1. `parse_url`: strict `https://github.com/{o}/{r}/blob/{ref}/{path}.md`.
   2. Allowlist check, before any network call.
-  3. Contents API raw fetch, with up to 10 longer ref-prefix retries on 404 for slash-containing branch names.
+  3. Shared `GHPS_Status::check()` dependency guard, then contents API raw fetch, with up to 10 longer ref-prefix retries on 404 for slash-containing branch names.
   4. `split_title`, done on the raw Markdown.
   5. `POST /markdown`, `gfm` mode.
   6. `rewrite_images`: a DOMDocument pass. It removes image-only self-link `<a>` wrappers, preserving captioned links and updating their targets and the `<p>` that only holds an image. It also removes the `<markdown-accessiblity-table>` wrapper (GitHub's spelling).
@@ -46,6 +46,9 @@ There is no JavaScript build step. Tests run PHP inside WordPress Playground thr
 
   It returns `{title, html, images, warnings}`. It does not save the post. It only writes `_ghps_source_url` post meta.
 - `js/block-editor.js` uses `wp.*` globals and no JSX. It is a `PluginDocumentSettingPanel` that calls `wp.apiFetch`, which adds the nonce. It then runs `rawHandler` → `resetEditorBlocks` and `editPost({title})`. `js/classic-editor.js` uses bundled jQuery. It sets `#title` and writes to TinyMCE or the `#content` textarea.
+
+- `includes/class-status.php` supplies both the early sync guard and Settings page runtime rows. Detect usable DOM methods, not just class existence: PHP `disable_classes` can leave a class name without its methods. The status UI shows VM instructions but must never execute commands.
+- `js/feedback.js` owns the native WordPress error Modal for both editors and whitelists diagnostic codes. Never display raw server messages, response bodies, request URLs, or stacks. `js/settings.js` only handles disclosures/copy fallback. Classic screens need both the `wp-components` script and stylesheet.
 
 ## Rules that are easy to break
 

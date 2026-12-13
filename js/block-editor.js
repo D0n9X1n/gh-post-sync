@@ -9,6 +9,7 @@
 	const { useSelect, useDispatch } = wp.data;
 	const Panel = ( wp.editor && wp.editor.PluginDocumentSettingPanel ) || wp.editPost.PluginDocumentSettingPanel;
 	const data = window.ghpsData || {};
+	const feedback = window.ghpsFeedback;
 
 	function summary( images ) {
 		return sprintf(
@@ -34,6 +35,7 @@
 		const { createNotice } = useDispatch( 'core/notices' );
 
 		function sync() {
+			const returnFocus = document.querySelector( '.ghps-sync-button' );
 			setConfirm( false );
 			setBusy( true );
 			setWarnings( [] );
@@ -43,25 +45,22 @@
 				data: { post_id: postId, url: url.trim() },
 			} )
 				.then( ( res ) => {
+					feedback.validateResponse( res );
+					const blocks = wp.blocks.rawHandler( { HTML: res.html } );
+					resetEditorBlocks( blocks );
 					editPost( { title: res.title } );
-					resetEditorBlocks( wp.blocks.rawHandler( { HTML: res.html } ) );
 					setWarnings( res.warnings || [] );
 					createNotice( 'success', summary( res.images || [] ), { type: 'snackbar', id: 'ghps-sync' } );
 				} )
 				.catch( ( err ) => {
-					// Token or allowlist problems are fixed on the settings page.
-					const fixable = /^ghps_(github_(401|403|404)|repo_not_allowed)$/.test( ( err && err.code ) || '' );
-					const actions = fixable && data.settingsUrl
-						? [ { label: __( 'Open settings', 'gh-post-sync' ), url: data.settingsUrl } ]
-						: [];
-					createNotice( 'error', ( err && err.message ) || __( 'Sync failed.', 'gh-post-sync' ), { id: 'ghps-sync', actions } );
+					feedback.showError( err, { settingsUrl: data.settingsUrl, returnFocus } );
 				} )
 				.finally( () => setBusy( false ) );
 		}
 
 		function onClick() {
 			if ( ! url.trim() ) {
-				createNotice( 'error', __( 'Enter a github.com file URL.', 'gh-post-sync' ), { id: 'ghps-sync' } );
+				feedback.showError( { code: 'ghps_bad_url' }, { settingsUrl: data.settingsUrl, returnFocus: document.querySelector( '.ghps-sync-button' ) } );
 				return;
 			}
 			if ( hasContent ) {
@@ -92,6 +91,7 @@
 				Button,
 				{
 					variant: 'secondary',
+					className: 'ghps-sync-button',
 					onClick,
 					isBusy: busy,
 					disabled: busy,
