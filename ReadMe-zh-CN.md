@@ -33,7 +33,7 @@ GH Post Sync 从 GitHub 获取 Markdown 文件，使用 GitHub 的 Markdown 渲�
 
 ## Set up
 
-打开 **设置 > GH Post Sync**。
+打开 **设置 > GH Post Sync**。页面先展示三步使用指南和 **Site check** 状态表，每项显示 **Ready**（就绪）或 **Needs help**（需要帮助）。这些检查针对网站正在使用的 PHP，不是服务器软件包清单，也不是实时网络测试。
 
 - **Allowed repositories**：每行一个 `owner/repo`，例如 `owner/blog`。插件拒绝导入列表之外的仓库。默认列表为空，必须添加至少一个仓库。
 - **GitHub token**：私有仓库需要令牌。认证请求的 GitHub 限额通常从每小时 60 次提高到 5,000 次。创建一个仅对允许仓库具有 **Contents 只读权限**的[细粒度令牌](https://github.com/settings/personal-access-tokens/new)。该字段只写不读，保存后页面仅显示末尾 4 个字符。
@@ -77,6 +77,22 @@ define( 'GH_POST_SYNC_REPOS', 'owner/blog' ); // 多个仓库用逗号或换行�
 https://raw.githubusercontent.com/owner/blog/master/docs/images/photo.jpg
 ```
 
+## When something goes wrong
+
+同步失败时，两种编辑器都会打开 **Could not sync** 错误窗口。请求失败不会改动当前文章。窗口说明原因和下一步。展开 **Technical details** 或点击 **Copy details**，可以把错误代码和 HTTP 状态交给网站管理员。原始服务器页面、堆栈信息和令牌不会包含在复制内容中。
+
+如果 **HTML reader** 显示 **Needs help**，点击设置页的 **Install dependency**。按钮只展示命令，不会执行。命令是供服务器管理员参考的 Debian/Ubuntu 示例，匹配网站的 PHP 版本。PHP-FPM 和 Apache 使用不同的重载命令；无法判断 PHP 服务时，页面会提示咨询主机服务商。
+
+例如 Ubuntu 使用 PHP 8.3 和 PHP-FPM 时：
+
+```sh
+sudo apt-get update &&
+sudo apt-get install --no-remove php8.3-xml &&
+sudo systemctl reload php8.3-fpm
+```
+
+请在 VM 上运行命令，不要在 WordPress 中运行。终端使用的 PHP 版本可能与网站不同。不确定时，或服务器策略禁用了 DOM 时，请咨询主机服务商。修改服务器后重新加载设置页。剪贴板不可用时，**Copy commands** 和 **Copy details** 会提供可手动选择复制的文本。
+
 ## Develop
 
 不需要 JavaScript 构建。测试使用 [WordPress Playground](https://github.com/WordPress/wordpress-playground)，需要 Node.js，但不需要本机 PHP：
@@ -85,8 +101,9 @@ https://raw.githubusercontent.com/owner/blog/master/docs/images/photo.jpg
 tests/run.sh                 # 全部测试
 tests/run.sh sync            # 仅同步测试
 tests/run.sh settings        # 仅设置测试
+tests/run.sh dependencies    # 在真实 WordPress 中禁用 DOMDocument 后测试
 WP_VERSION=6.6 PHP_VERSION=7.4 tests/run.sh  # 最低支持版本
-node --test tests/release-version.test.mjs # 版本校验测试
+node --test tests/*.test.mjs # 版本校验和错误窗口测试
 ```
 
 构建发行 ZIP：
@@ -106,8 +123,8 @@ CI 会启动真正的 WordPress、激活插件，并执行 REST 与设置集成�
 3. 推送匹配的稳定版本标签，例如：
 
 ```sh
-git tag -a v1.0.0 -m "GH Post Sync 1.0.0"
-git push origin v1.0.0
+git tag -a v1.0.1 -m "GH Post Sync 1.0.1"
+git push origin v1.0.1
 ```
 
 推送 `v*` 标签会自动触发 **Release** 工作流。标签必须符合 `vMAJOR.MINOR.PATCH`，并与插件的两个版本值一致。工作流调用同一套四组合 WordPress CI，只发布本次运行中通过测试的构建产物。

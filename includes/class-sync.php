@@ -134,6 +134,11 @@ class GHPS_Sync {
 			);
 		}
 
+		$requirements = GHPS_Status::check();
+		if ( is_wp_error( $requirements ) ) {
+			return $requirements;
+		}
+
 		$md = self::get_file( $src, $src['path'] );
 		$original_error = $md;
 		// GitHub browser URLs do not delimit refs containing slashes. On 404,

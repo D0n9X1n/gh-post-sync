@@ -28,7 +28,9 @@ jobs:
         run: |
           node --check js/block-editor.js
           node --check js/classic-editor.js
-          node --test tests/release-version.test.mjs
+          node --check js/feedback.js
+          node --check js/settings.js
+          node --test tests/*.test.mjs
       - name: Boot WordPress and run integration tests
         env:
           WP_VERSION: ${{ matrix.wordpress }}
