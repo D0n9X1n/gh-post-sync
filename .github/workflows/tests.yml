@@ -1,0 +1,50 @@
+name: Tests
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  wordpress:
+    name: WordPress ${{ matrix.wordpress }} / PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        wordpress: ['6.6', 'latest']
+        php: ['7.4', '8.3']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check JavaScript and release version guard
+        run: |
+          node --check js/block-editor.js
+          node --check js/classic-editor.js
+          node --test tests/release-version.test.mjs
+      - name: Boot WordPress and run integration tests
+        env:
+          WP_VERSION: ${{ matrix.wordpress }}
+          PHP_VERSION: ${{ matrix.php }}
+        run: tests/run.sh
+      - name: Build and verify installable plugin ZIP
+        run: |
+          ./publish.sh
+          unzip -t ../gh-post-sync.zip
+          mv ../gh-post-sync.zip gh-post-sync.zip
+          sha256sum gh-post-sync.zip > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: matrix.wordpress == 'latest' && matrix.php == '8.3'
+        with:
+          name: gh-post-sync
+          path: |
+            gh-post-sync.zip
+            SHA256SUMS
+          if-no-files-found: error
